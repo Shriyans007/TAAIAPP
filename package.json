@@ -1,6 +1,6 @@
 {
   "name": "taai-app",
-  "version": "1.0.0",
+  "version": "4.0.0",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
@@ -37,6 +37,7 @@
     "react-native-safe-area-context": "~5.10.1",
     "react-native-screens": "~4.30.1",
     "react-native-web": "~0.21.4",
+    "react-native-webview": "14.0.1",
     "zod": "^4.1.11"
   },
   "devDependencies": {

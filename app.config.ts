@@ -5,7 +5,7 @@ const config: ExpoConfig = {
   slug: 'taai-app',
   icon: './assets/branding/taai-burgundy-icon.png',
   scheme: 'taai',
-  version: '1.0.0',
+  version: '4.0.0',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   ios: {
@@ -16,7 +16,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'au.net.taai.app',
-    versionCode: 1,
+    versionCode: 4,
     adaptiveIcon: {
       foregroundImage: './assets/branding/taai-splash-logo.png',
       backgroundColor: '#6B1D2E',
