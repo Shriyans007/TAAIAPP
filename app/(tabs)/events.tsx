@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { AppState, StyleSheet, TextInput, View } from 'react-native';
 import { EmptyState, ErrorState, EventCard, LoadingState, Screen } from '@/components';
 import { getEvents } from '@/services/woocommerce/events';
 import { colors, radius, spacing } from '@/theme';
@@ -16,6 +16,20 @@ export default function Events() {
     staleTime: 0,
     refetchOnMount: 'always',
   });
+  const { refetch } = q;
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+      const timer = setInterval(() => void refetch(), 60_000);
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void refetch();
+      });
+      return () => {
+        clearInterval(timer);
+        subscription.remove();
+      };
+    }, [refetch]),
+  );
   const events = useMemo(() => {
     const term = search.trim().toLowerCase();
     return term

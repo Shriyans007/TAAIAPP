@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import { useCallback } from 'react';
 import {
+  AppState,
   Pressable,
   RefreshControl,
   SafeAreaView,
@@ -52,6 +54,16 @@ export default function Home() {
     staleTime: 0,
     refetchOnMount: 'always',
   });
+  const { refetch: refetchEvents } = events;
+  useFocusEffect(
+    useCallback(() => {
+      void refetchEvents();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void refetchEvents();
+      });
+      return () => subscription.remove();
+    }, [refetchEvents]),
+  );
   const initials = user
     ? `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}` || user.displayName.slice(0, 2)
     : undefined;

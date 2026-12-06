@@ -65,7 +65,7 @@ export function mapEvent(p: StoreProduct): TAAIEvent {
 export async function getEvents(signal?: AbortSignal) {
   try {
     const pages = await requestJson<EventsPage[]>(
-      `${urls.api}/wp/v2/pages?slug=events`,
+      `${urls.api}/wp/v2/pages?slug=events&_=${Date.now()}`,
       {},
       signal,
     );
