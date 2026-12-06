@@ -1,9 +1,45 @@
 import { urls } from '@/services/config';
 import { requestJson } from '@/services/http';
 import type { StoreProduct, TAAIEvent } from '@/types/event';
-import { stripHtml } from '@/utils/html';
+import { decodeHtml, stripHtml } from '@/utils/html';
 
 const EVENT_CATEGORY_ID = 112;
+const EVENTS_PAGE = `${urls.wordpress}/events/`;
+
+type EventsPage = { content: { rendered: string } };
+
+// The Events page contains poster figures followed by their registration captions.
+export function eventsFromPage(html: string): TAAIEvent[] {
+  const images: Array<{ url: string; link?: string }> = [];
+  const events: TAAIEvent[] = [];
+  const blocks = /<figure\b[^>]*>[\s\S]*?<\/figure>|<p\b[^>]*>[\s\S]*?<\/p>/gi;
+  for (const block of html.match(blocks) ?? []) {
+    if (/^<figure/i.test(block)) {
+      const image = block.match(/<img\b[^>]*\bsrc=["']([^"']+)/i)?.[1];
+      const link = block.match(/<a\b[^>]*\bhref=["']([^"']+)/i)?.[1];
+      if (image) images.push({ url: decodeHtml(image), link: link && decodeHtml(link) });
+      continue;
+    }
+    const name = decodeHtml(stripHtml(block));
+    if (!name || !images.length) continue;
+    const image = images.shift()!;
+    const link = block.match(/<a\b[^>]*\bhref=["']([^"']+)/i)?.[1];
+    const ticketUrl = decodeHtml(link ?? image.link ?? EVENTS_PAGE);
+    events.push({
+      id: events.length + 1,
+      name,
+      slug: `website-event-${events.length + 1}`,
+      description: '',
+      shortDescription: '',
+      image: image.url,
+      thumbnail: image.url,
+      ticketUrl: ticketUrl.startsWith('https://') ? ticketUrl : EVENTS_PAGE,
+      isInStock: false,
+      memberTypes: [],
+    });
+  }
+  return events;
+}
 
 export function mapEvent(p: StoreProduct): TAAIEvent {
   const ext = (p.extensions?.taai_event ?? {}) as Partial<
@@ -27,6 +63,18 @@ export function mapEvent(p: StoreProduct): TAAIEvent {
   };
 }
 export async function getEvents(signal?: AbortSignal) {
+  try {
+    const pages = await requestJson<EventsPage[]>(
+      `${urls.api}/wp/v2/pages?slug=events`,
+      {},
+      signal,
+    );
+    const currentEvents = eventsFromPage(pages[0]?.content?.rendered ?? '');
+    if (currentEvents.length) return currentEvents;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    // Older sites can still expose event products without an Events page.
+  }
   const storeUrl = `${urls.store}/products?category=${EVENT_CATEGORY_ID}&per_page=100&orderby=date&order=desc`;
   let products: StoreProduct[];
 

@@ -1,41 +1,79 @@
-import { useState } from 'react';
-import { ActivityIndicator, SafeAreaView, StyleSheet, Text, View } from 'react-native';
-import { WebView } from 'react-native-webview';
-import { colors, spacing } from '@/theme';
-
-const EVENTS_URL = 'https://taai.net.au/events/';
+import { Ionicons } from '@expo/vector-icons';
+import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { useMemo, useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+import { EmptyState, ErrorState, EventCard, LoadingState, Screen } from '@/components';
+import { getEvents } from '@/services/woocommerce/events';
+import { colors, radius, spacing } from '@/theme';
 
 export default function Events() {
-  const [failed, setFailed] = useState(false);
+  const [search, setSearch] = useState('');
+  const q = useQuery({
+    queryKey: ['events'],
+    queryFn: ({ signal }) => getEvents(signal),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+  const events = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return term
+      ? (q.data ?? []).filter((e) =>
+          [e.name, e.description, e.venue].join(' ').toLowerCase().includes(term),
+        )
+      : (q.data ?? []);
+  }, [q.data, search]);
   return (
-    <SafeAreaView style={styles.container}>
-      <WebView
-        source={{ uri: EVENTS_URL }}
-        style={styles.webView}
-        startInLoadingState
-        renderLoading={() => <ActivityIndicator style={styles.center} color={colors.primary} />}
-        onLoadStart={() => setFailed(false)}
-        onError={() => setFailed(true)}
-        onHttpError={({ nativeEvent }) => {
-          if (nativeEvent.url === EVENTS_URL && nativeEvent.statusCode >= 400) setFailed(true);
-        }}
-        renderError={() => (
-          <View style={styles.center}>
-            <Text style={styles.error}>
-              Events could not be loaded. Check your connection and try again.
-            </Text>
-          </View>
-        )}
-      />
-      {failed ? <Text style={styles.hint}>TAAI events: {EVENTS_URL}</Text> : null}
-    </SafeAreaView>
+    <Screen title="Events" refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
+      <View style={s.search}>
+        <Ionicons name="search" size={20} color={colors.textMuted} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search events, venues…"
+          placeholderTextColor={colors.textMuted}
+          style={s.input}
+          accessibilityLabel="Search events"
+        />
+      </View>
+      {q.isLoading ? (
+        <LoadingState label="Loading TAAI events…" />
+      ) : q.isError ? (
+        <ErrorState message="Events could not be loaded." retry={q.refetch} />
+      ) : !events.length ? (
+        <EmptyState
+          message={search ? 'No events match your search.' : 'No current events are available.'}
+        />
+      ) : (
+        <View style={{ gap: spacing.lg }}>
+          {events.map((event) => (
+            <EventCard
+              key={event.id}
+              event={event}
+              onPress={() =>
+                event.slug.startsWith('website-event-')
+                  ? WebBrowser.openBrowserAsync(event.ticketUrl)
+                  : router.push(`/events/${event.id}`)
+              }
+            />
+          ))}
+        </View>
+      )}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  webView: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  error: { color: colors.textSecondary, textAlign: 'center', padding: spacing.xl },
-  hint: { color: colors.textMuted, textAlign: 'center', padding: spacing.sm },
+const s = StyleSheet.create({
+  search: {
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: '#E3D5D8',
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.lg,
+  },
+  input: { flex: 1, color: colors.textPrimary },
 });

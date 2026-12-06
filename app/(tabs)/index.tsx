@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import {
   Pressable,
   RefreshControl,
@@ -10,9 +11,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { AppHeader } from '@/components';
+import { AppHeader, EmptyState, ErrorState, EventCard, LoadingState } from '@/components';
 import { useAuth } from '@/services/auth/AuthProvider';
 import { getMembership } from '@/services/mobile/membership';
+import { getEvents } from '@/services/woocommerce/events';
 import { colors, radius, shadows, spacing } from '@/theme';
 
 const quickLinks = [
@@ -44,6 +46,12 @@ export default function Home() {
     staleTime: 0,
     queryFn: () => getMembership(token!),
   });
+  const events = useQuery({
+    queryKey: ['events'],
+    queryFn: ({ signal }) => getEvents(signal),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
   const initials = user
     ? `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}` || user.displayName.slice(0, 2)
     : undefined;
@@ -59,8 +67,9 @@ export default function Home() {
         contentContainerStyle={s.content}
         refreshControl={
           <RefreshControl
-            refreshing={membership.isRefetching}
+            refreshing={events.isRefetching || membership.isRefetching}
             onRefresh={() => {
+              events.refetch();
               if (token) membership.refetch();
             }}
             tintColor={colors.white}
@@ -164,16 +173,24 @@ export default function Home() {
             action="View All"
             onPress={() => router.push('/(tabs)/events')}
           />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="View events on the TAAI website"
-            onPress={() => router.push('/(tabs)/events')}
-            style={s.featuredContent}
-          >
-            <Text style={{ color: colors.primary, fontWeight: '700' }}>
-              View the latest events on TAAI.net.au →
-            </Text>
-          </Pressable>
+          <View style={s.featuredContent}>
+            {events.isLoading ? (
+              <LoadingState label="Loading featured event…" />
+            ) : events.isError ? (
+              <ErrorState message="Featured event could not be loaded." retry={events.refetch} />
+            ) : events.data?.[0] ? (
+              <EventCard
+                event={events.data[0]}
+                onPress={() =>
+                  events.data![0].slug.startsWith('website-event-')
+                    ? WebBrowser.openBrowserAsync(events.data![0].ticketUrl)
+                    : router.push(`/events/${events.data![0].id}`)
+                }
+              />
+            ) : (
+              <EmptyState icon="calendar-outline" message="No current events are available." />
+            )}
+          </View>
           <SectionHeading
             title="TAAI INITIATIVES"
             action="See All"
